@@ -3,6 +3,7 @@ import { motion, useMotionValue, useSpring } from "framer-motion";
 
 export const CustomCursor = () => {
   const [isHovering, setIsHovering] = useState(false);
+  const [hasFinePointer, setHasFinePointer] = useState(false);
 
   // Motion values for raw mouse coordinates
   const mouseX = useMotionValue(-100);
@@ -14,9 +15,14 @@ export const CustomCursor = () => {
   const ringY = useSpring(mouseY, springConfig);
 
   useEffect(() => {
-    // Only enable custom cursor on non-touch devices
-    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    if (isTouchDevice) return;
+    const mediaQuery = window.matchMedia("(pointer: fine)");
+    const updatePointer = () => setHasFinePointer(mediaQuery.matches);
+    updatePointer();
+    mediaQuery.addEventListener("change", updatePointer);
+
+    if (!mediaQuery.matches) {
+      return () => mediaQuery.removeEventListener("change", updatePointer);
+    }
 
     const updateMousePosition = (e: MouseEvent) => {
       mouseX.set(e.clientX);
@@ -42,13 +48,13 @@ export const CustomCursor = () => {
     document.addEventListener("mouseover", handleMouseOver);
 
     return () => {
+      mediaQuery.removeEventListener("change", updatePointer);
       window.removeEventListener("mousemove", updateMousePosition);
       document.removeEventListener("mouseover", handleMouseOver);
     };
   }, [mouseX, mouseY]);
 
-  // Return null if touch device to not render cursor at all
-  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) return null;
+  if (!hasFinePointer) return null;
 
   return (
     <>

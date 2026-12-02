@@ -1,21 +1,109 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { MdEmail } from "react-icons/md";
+import { FaLinkedin, FaGithub } from "react-icons/fa";
 
 import { EarthCanvas } from "./canvas";
 import { SectionWrapper } from "../hoc";
 import { styles } from "../styles";
 import { slideIn } from "../utils/motion";
+import {
+  type ContactFormData,
+  type ContactFormErrors,
+  validateContactForm,
+} from "../utils/validation";
+
+type ContactFieldProps = {
+  id: keyof ContactFormData;
+  label: string;
+  type?: "text" | "email" | "textarea";
+  value: string;
+  error: string;
+  placeholder: string;
+  title: string;
+  disabled: boolean;
+  onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+};
+
+const ContactField = ({
+  id,
+  label,
+  type = "text",
+  value,
+  error,
+  placeholder,
+  title,
+  disabled,
+  onChange,
+}: ContactFieldProps) => {
+  const inputClass =
+    "bg-tertiary py-4 px-6 placeholder:text-secondary text-white rounded-lg outline-none border border-transparent focus:border-[#915ecc] focus:ring-1 focus:ring-[#915ecc] transition-all duration-300 font-medium disabled:bg-tertiary/20 disabled:text-white/60 disabled:cursor-not-allowed";
+
+  return (
+    <label htmlFor={id} className="flex flex-col">
+      <span className="text-white font-medium mb-3">{label}</span>
+      {type === "textarea" ? (
+        <textarea
+          rows={6}
+          name={id}
+          id={id}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          title={title}
+          disabled={disabled}
+          aria-disabled={disabled}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputClass} disabled:resize-none`}
+        />
+      ) : (
+        <input
+          type={type}
+          name={id}
+          id={id}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          title={title}
+          disabled={disabled}
+          aria-disabled={disabled}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={inputClass}
+        />
+      )}
+
+      <AnimatePresence>
+        {error && (
+          <motion.span
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="text-red-400 mt-2 text-sm"
+            id={`${id}-error`}
+            role="alert"
+            aria-live="assertive"
+          >
+            {error}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </label>
+  );
+};
 
 // Contact
 export const Contact = () => {
   const formRef = useRef<HTMLFormElement | null>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ContactFormData>({
     name: "",
     email: "",
     message: "",
   });
-  const [errors, setErrors] = useState({
+  const [errors, setErrors] = useState<ContactFormErrors>({
     name: "",
     email: "",
     message: "",
@@ -23,91 +111,35 @@ export const Contact = () => {
   const [loading, setLoading] = useState(false);
   const [honey, setHoney] = useState("");
 
-  // handle form change
   const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
 
-    setForm({ ...form, [name]: value });
-    
-    // Clear field-specific error as user types
-    if (errors[name as keyof typeof errors]) {
-      setErrors({ ...errors, [name]: "" });
+    if (errors[name as keyof ContactFormErrors]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
     }
   };
 
-  // validate form on submit
-  const validateForm = () => {
-    const { name, email, message } = form;
-    const newErrors = { name: "", email: "", message: "" };
-    let isValid = true;
-
-    // validate name
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      newErrors.name = "Name is required.";
-      isValid = false;
-    } else if (trimmedName.length < 2) {
-      newErrors.name = "Name must be at least 2 characters.";
-      isValid = false;
-    } else if (trimmedName.length > 100) {
-      newErrors.name = "Name cannot exceed 100 characters.";
-      isValid = false;
-    }
-
-    // validate email
-    const emailRegex =
-      /^(([^<>()[\]\\.,;:\s@\"]+(\.[^<>()[\]\\.,;:\s@\"]+)*)|(\".+\"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      newErrors.email = "Email is required.";
-      isValid = false;
-    } else if (!emailRegex.test(trimmedEmail.toLowerCase())) {
-      newErrors.email = "Please enter a valid email address.";
-      isValid = false;
-    }
-
-    // validate message
-    const trimmedMessage = message.trim();
-    if (!trimmedMessage) {
-      newErrors.message = "Message is required.";
-      isValid = false;
-    } else if (trimmedMessage.length < 10) {
-      newErrors.message = "Message must be at least 10 characters.";
-      isValid = false;
-    } else if (trimmedMessage.length > 2000) {
-      newErrors.message = "Message cannot exceed 2000 characters.";
-      isValid = false;
-    }
-
-    setErrors(newErrors);
-    return isValid;
-  };
-
-  // handle form submit
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    // prevent default page reload
     e.preventDefault();
 
-    // validate form
-    if (!validateForm()) return;
+    const validation = validateContactForm(form);
+    setErrors(validation.errors);
+    if (!validation.isValid) return;
 
-    // show loader
     setLoading(true);
 
     try {
-      // POST to secure backend endpoint
       const response = await fetch("/api/contact", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name,
           email: form.email,
           message: form.message,
-          honey: honey, // hidden honeypot spam-bot field
+          honey,
         }),
       });
 
@@ -115,13 +147,7 @@ export const Contact = () => {
 
       if (response.ok && data.success) {
         toast.success(data.message || "Thanks for contacting me.");
-        
-        // Reset states
-        setForm({
-          name: "",
-          email: "",
-          message: "",
-        });
+        setForm({ name: "", email: "", message: "" });
         setHoney("");
       } else {
         toast.error(data.error || "Something went wrong.");
@@ -139,131 +165,81 @@ export const Contact = () => {
       <div className="xl:mt-12 xl:flex-row flex-col-reverse flex gap-10 overflow-hidden">
         <motion.div
           variants={slideIn("left", "tween", 0.2, 1)}
-          className="flex-[0.75] bg-black-100 p-8 rounded-2xl"
+          className="flex-[0.75] card-3d p-8 rounded-2xl"
         >
-          {/* Title */}
           <p className={styles.sectionSubText}>Get in touch</p>
           <h3 className={styles.sectionHeadText}>Contact.</h3>
 
-          {/* Form */}
+          {/* Direct Links */}
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <a
+              href="mailto:ashish2772006@gmail.com"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-tertiary border border-white/10 hover:border-[#915eff]/50 text-white-100 hover:text-white text-xs sm:text-sm transition-colors"
+            >
+              <MdEmail className="text-[#915eff] text-base" />
+              <span>ashish2772006@gmail.com</span>
+            </a>
+            <a
+              href="https://www.linkedin.com/in/ashishprajapati27"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-tertiary border border-white/10 hover:border-[#915eff]/50 text-white-100 hover:text-white text-xs sm:text-sm transition-colors"
+            >
+              <FaLinkedin className="text-[#38BDF8] text-base" />
+              <span>LinkedIn</span>
+            </a>
+            <a
+              href="https://github.com/ashishprajapati2006"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-tertiary border border-white/10 hover:border-[#915eff]/50 text-white-100 hover:text-white text-xs sm:text-sm transition-colors"
+            >
+              <FaGithub className="text-white text-base" />
+              <span>GitHub</span>
+            </a>
+          </div>
+
           <form
             ref={formRef}
             onSubmit={handleSubmit}
-            className="mt-12 flex flex-col gap-8"
+            className="mt-8 flex flex-col gap-6"
+            noValidate
           >
+            <ContactField
+              id="name"
+              label="Your Name*"
+              value={form.name}
+              error={errors.name}
+              placeholder="John Doe"
+              title="What's your name?"
+              disabled={loading}
+              onChange={handleChange}
+            />
 
-            {/* Name */}
-            <label htmlFor="name" className="flex flex-col">
-              <span className="text-white font-medium mb-4">Your Name*</span>
-              <input
-                type="text"
-                name="name"
-                id="name"
-                value={form.name}
-                onChange={handleChange}
-                placeholder="John Doe"
-                title="What's your name?"
-                disabled={loading}
-                aria-disabled={loading}
-                aria-invalid={!!errors.name}
-                aria-describedby={errors.name ? "name-error" : undefined}
-                className="bg-tertiary py-4 px-6 placeholder:text-secondary text-white rounded-lg outline-none border border-transparent focus:border-[#915ecc] focus:ring-1 focus:ring-[#915ecc] transition-all duration-300 font-medium disabled:bg-tertiary/20 disabled:text-white/60 disabled:cursor-not-allowed"
-              />
+            <ContactField
+              id="email"
+              type="email"
+              label="Your Email*"
+              value={form.email}
+              error={errors.email}
+              placeholder="johndoe@email.com"
+              title="What's your email?"
+              disabled={loading}
+              onChange={handleChange}
+            />
 
-              {/* Invalid Name */}
-              <AnimatePresence>
-                {errors.name && (
-                  <motion.span
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="text-red-400 mt-2 text-sm"
-                    id="name-error"
-                    role="alert"
-                    aria-live="assertive"
-                  >
-                    {errors.name}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </label>
+            <ContactField
+              id="message"
+              type="textarea"
+              label="Your Message*"
+              value={form.message}
+              error={errors.message}
+              placeholder="Hello there!"
+              title="What do you want to say?"
+              disabled={loading}
+              onChange={handleChange}
+            />
 
-            {/* Email */}
-            <label htmlFor="email" className="flex flex-col">
-              <span className="text-white font-medium mb-4">Your Email*</span>
-              <input
-                type="email"
-                name="email"
-                id="email"
-                value={form.email}
-                onChange={handleChange}
-                placeholder="johndoe@email.com"
-                title="What's your email?"
-                disabled={loading}
-                aria-disabled={loading}
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? "email-error" : undefined}
-                className="bg-tertiary py-4 px-6 placeholder:text-secondary text-white rounded-lg outline-none border border-transparent focus:border-[#915ecc] focus:ring-1 focus:ring-[#915ecc] transition-all duration-300 font-medium disabled:bg-tertiary/20 disabled:text-white/60 disabled:cursor-not-allowed"
-              />
-
-              {/* Invalid Email */}
-              <AnimatePresence>
-                {errors.email && (
-                  <motion.span
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="text-red-400 mt-2 text-sm"
-                    id="email-error"
-                    role="alert"
-                    aria-live="assertive"
-                  >
-                    {errors.email}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </label>
-
-            {/* Message */}
-            <label htmlFor="message" className="flex flex-col">
-              <span className="text-white font-medium mb-4">Your Message*</span>
-              <textarea
-                rows={7}
-                name="message"
-                id="message"
-                value={form.message}
-                onChange={handleChange}
-                placeholder="Hello there!"
-                title="What do you want to say?"
-                disabled={loading}
-                aria-disabled={loading}
-                aria-invalid={!!errors.message}
-                aria-describedby={errors.message ? "message-error" : undefined}
-                className="bg-tertiary py-4 px-6 placeholder:text-secondary text-white rounded-lg outline-none border border-transparent focus:border-[#915ecc] focus:ring-1 focus:ring-[#915ecc] transition-all duration-300 font-medium disabled:bg-tertiary/20 disabled:text-white/60 disabled:cursor-not-allowed disabled:resize-none"
-              />
-
-              {/* Invalid Message */}
-              <AnimatePresence>
-                {errors.message && (
-                  <motion.span
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="text-red-400 mt-2 text-sm"
-                    id="message-error"
-                    role="alert"
-                    aria-live="assertive"
-                  >
-                    {errors.message}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </label>
-
-            {/* Submit */}
             <motion.button
               type="submit"
               title={loading ? "Sending..." : "Send"}
@@ -275,9 +251,25 @@ export const Contact = () => {
             >
               {loading ? (
                 <>
-                  <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  <svg
+                    className="animate-spin h-5 w-5 text-white"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
                   </svg>
                   <span>Sending...</span>
                 </>
@@ -286,7 +278,7 @@ export const Contact = () => {
               )}
             </motion.button>
 
-            {/* Honeypot field for spam protection (hidden from humans, at bottom to avoid autofill issues) */}
+            {/* Hidden honeypot field for spam protection */}
             <div style={{ display: "none" }} aria-hidden="true">
               <input
                 type="text"

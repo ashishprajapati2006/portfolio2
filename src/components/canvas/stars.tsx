@@ -2,8 +2,6 @@ import { Points, PointMaterial, Preload } from "@react-three/drei";
 import { Canvas, type ThreeElements, useFrame } from "@react-three/fiber";
 import * as random from "maath/random";
 import { useRef, Suspense, useState, useEffect } from "react";
-import type { Points as PointsType } from "three";
-import { OffscreenObserver } from "../../hoc";
 
 // Stars
 const Stars = (props: Omit<ThreeElements["points"], "ref"> & { isMobile: boolean }) => {

@@ -1,25 +1,17 @@
-import React from "react";
 import { Html, useProgress } from "@react-three/drei";
 
 // Loader while canvas (model) is loading
 const Loader = () => {
-  const { progress } = useProgress(); // use drei progress
+  const { progress } = useProgress();
 
   return (
-    <Html>
-      <span className="canvas-load">
-        {/* Show percentage */}
-        <p
-          style={{
-            fontSize: 14,
-            color: "#f1f1f1",
-            fontWeight: 800,
-            marginTop: 40,
-          }}
-        >
-          {progress.toFixed(2)}%
+    <Html center>
+      <div className="flex flex-col items-center justify-center gap-2 pointer-events-none select-none">
+        <span className="canvas-loader" />
+        <p className="text-xs sm:text-sm font-bold text-white mt-5 tracking-wider">
+          {progress.toFixed(0)}%
         </p>
-      </span>
+      </div>
     </Html>
   );
 };

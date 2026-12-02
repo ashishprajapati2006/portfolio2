@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 
 import { close, bulb } from "../assets";
 
@@ -36,18 +36,18 @@ const Banner = ({ hide, setHide }: BannerProps) => {
       } absolute h-20 top-0 left-0 z-50 flex justify-between w-full p-4 bg-primary shadow-md opacity-[0.98]`}
     >
       <div className="flex items-center mx-auto">
-        <p className="flex items-center text-sm font-normal text-gray-500 ">
-          <span className="inline-flex p-1 mr-3 bg-gray-200 rounded-full ">
+        <p className="flex items-center text-xs sm:text-sm font-normal text-secondary">
+          <span className="inline-flex p-1 mr-3 bg-tertiary rounded-full border border-white/10">
             <img
               src={bulb}
               alt="bulb"
               height={12}
               width={12}
-              className="text-gray-500"
+              className="text-gray-300"
             />
             <span className="sr-only">Light bulb</span>
           </span>
-          <span>Portfolio tailored for Ashish Prajapati's resume.</span>
+          <span>Data Analytics &amp; AI/ML Portfolio — Explore dashboards, projects &amp; resume below.</span>
         </p>
       </div>
       <div className="flex items-center">
